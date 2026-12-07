@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { RssIcon } from "lucide-react"
 import { cn } from "cn"
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { PageDescription, PageHeader, PageTitle } from "@/components/ui/page"
 import { useDocumentTitle } from "@/hooks/useDocumentTitle"
 import { TAGS, type TagId } from "@/content/announcements"
@@ -62,26 +63,26 @@ export function UpdatesPage() {
           <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
             Filter by label
           </h2>
-          <div
-            role="group"
+          <ToggleGroup
             aria-label="Filter by label"
-            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+            variant="outline"
+            spacing={1}
+            value={[tag ?? "all"]}
+            onValueChange={(v) => {
+              const next = v[0] as TagId | "all" | undefined
+              setTag(next && next !== "all" ? next : undefined)
+            }}
+            className="-mx-1 w-auto overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:items-stretch lg:overflow-visible lg:px-0"
           >
-            <FilterButton active={!tag} onClick={() => setTag()} count={all.length}>
+            <FilterItem value="all" count={all.length}>
               All updates
-            </FilterButton>
+            </FilterItem>
             {TAG_IDS.filter((t) => counts[t] > 0).map((t) => (
-              <FilterButton
-                key={t}
-                active={tag === t}
-                onClick={() => setTag(tag === t ? undefined : t)}
-                count={counts[t]}
-                dotClass={tagDotClass(t)}
-              >
+              <FilterItem key={t} value={t} count={counts[t]} dotClass={tagDotClass(t)}>
                 {TAGS[t].label}
-              </FilterButton>
+              </FilterItem>
             ))}
-          </div>
+          </ToggleGroup>
           <p className="mt-6 hidden items-center gap-1.5 text-sm text-muted-foreground lg:flex">
             <RssIcon className="size-3.5" /> RSS feed (coming later)
           </p>
@@ -122,37 +123,28 @@ export function UpdatesPage() {
   )
 }
 
-function FilterButton({
-  active,
-  onClick,
+function FilterItem({
+  value,
   count,
   dotClass,
   children,
 }: {
-  active: boolean
-  onClick: () => void
+  value: string
   count: number
   dotClass?: string
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "flex shrink-0 items-center gap-2 rounded-md border px-3 py-1.5 text-left text-sm whitespace-nowrap transition-colors lg:w-full",
-        active
-          ? "border-primary bg-primary/5 font-medium text-foreground"
-          : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-      )}
+    <ToggleGroupItem
+      value={value}
+      className="shrink-0 justify-start gap-2 text-muted-foreground aria-pressed:border-primary aria-pressed:text-foreground lg:w-full"
     >
       <span
         aria-hidden
-        className={cn("size-2.5 shrink-0 rounded-full", dotClass ?? "bg-foreground/40")}
+        className={cn("size-2 shrink-0 rounded-full", dotClass ?? "bg-muted-foreground")}
       />
-      <span className="flex-1">{children}</span>
+      <span className="flex-1 text-left">{children}</span>
       <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
-    </button>
+    </ToggleGroupItem>
   )
 }

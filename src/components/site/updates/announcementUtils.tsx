@@ -2,18 +2,11 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
 
+import { Badge } from "@/components/ui/badge"
+
 import { ANNOUNCEMENTS, TAGS, type Announcement, type TagId } from "@/content/announcements"
 
-const TONE_CLASS: Record<(typeof TAGS)[TagId]["tone"], string> = {
-  primary: "bg-primary/10 text-primary",
-  // Light mode darkens the text: the plain tokens fall under 4.5:1 on a 10% tint.
-  success: "bg-success/10 text-[color-mix(in_oklab,var(--success)_85%,black)] dark:text-success",
-  info: "bg-info/10 text-info",
-  data: "bg-chart-2/10 text-chart-2",
-  muted: "bg-muted text-muted-foreground",
-  warning: "bg-warning/10 text-[color-mix(in_oklab,var(--warning)_85%,black)] dark:text-warning",
-}
-
+/** Each label's dot color, from theme tokens only. */
 const DOT_CLASS: Record<(typeof TAGS)[TagId]["tone"], string> = {
   primary: "bg-primary",
   success: "bg-success",
@@ -27,21 +20,13 @@ export function tagDotClass(tag: TagId) {
   return DOT_CLASS[TAGS[tag].tone]
 }
 
-export function tagClass(tag: TagId) {
-  return TONE_CLASS[TAGS[tag].tone]
-}
-
+/** The label as an upstream Badge; the color sits in a dot so text keeps full contrast. */
 export function TagBadge({ tag, className }: { tag: TagId; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap",
-        tagClass(tag),
-        className
-      )}
-    >
+    <Badge variant="outline" className={className}>
+      <span aria-hidden className={cn("size-1.5 rounded-full", tagDotClass(tag))} />
       {TAGS[tag].label}
-    </span>
+    </Badge>
   )
 }
 

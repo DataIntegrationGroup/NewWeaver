@@ -2,12 +2,12 @@ import { Link, useLocation } from "@tanstack/react-router"
 import { TopNav } from "@/components/top-nav"
 import { ModeToggle } from "@/components/mode-toggle"
 import { AnnouncementBanner } from "./updates/AnnouncementBanner"
+import { UpdatesMenu } from "./updates/UpdatesMenu"
 
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/datasets", label: "Datasets" },
   { href: "/map", label: "Map" },
-  { href: "/updates", label: "What's new" },
   { href: "/about", label: "About" },
   { href: "/help", label: "Help" },
 ]
@@ -48,7 +48,12 @@ export function SiteHeader() {
           {...props}
         />
       )}
-      actions={<ModeToggle />}
+      actions={
+        <>
+          <UpdatesMenu />
+          <ModeToggle />
+        </>
+      }
     />
     </>
   )
