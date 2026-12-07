@@ -188,6 +188,9 @@ export class BrowserWorld extends World {
   page!: Page
   /** Every URL the page requested — lets steps assert tiles/APIs were hit. */
   requestedUrls: string[] = []
+  /** What's new scratch: the label a scenario filtered by, and the banner entry it expects. */
+  lastTag?: string
+  bannerId?: string
 
   get baseURL() {
     return baseURL

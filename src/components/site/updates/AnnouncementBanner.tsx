@@ -1,28 +1,27 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { MegaphoneIcon, XIcon } from "lucide-react"
+import { Megaphone, X } from "lucide-react"
 
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { PAGE_CONTAINER } from "@/components/ui/page"
-import { activeBanner } from "./announcementUtils"
+import { PageContainer } from "@/components/ui/page"
+import { activeBanner } from "@/lib/announcements"
 
-const DISMISSED_KEY = "weaver:dismissed-announcements"
+const DISMISSED_KEY = "weaver-dismissed-announcements"
 
 function readDismissed(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]")
+    const parsed: unknown = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]")
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []
   } catch {
     return []
   }
 }
 
 /**
- * Site-wide banner for the newest announcement flagged `banner` in
- * src/content/announcements.ts. It shows until its `until` date or until the
- * visitor dismisses it; dismissals are remembered per entry, so a new banner
- * entry shows again.
- *
- * MOCKUP (W10-506).
+ * Site-wide strip above the nav for the newest entry flagged `banner`, shown
+ * through its `until` date or until dismissed. Dismissals are kept per entry,
+ * so a later banner still shows.
  */
 export function AnnouncementBanner() {
   const entry = activeBanner()
@@ -36,39 +35,40 @@ export function AnnouncementBanner() {
     try {
       localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
     } catch {
-      // Private mode: hide for this page view only.
+      // Private mode: hidden for this page view only.
     }
   }
 
   return (
-    <div
-      role="region"
-      aria-label="Announcement"
-      data-testid="announcement-banner"
-      className="border-b border-warning/30 bg-warning/10 text-sm"
-    >
-      <div className={`${PAGE_CONTAINER} flex items-center gap-3 py-2`}>
-        <MegaphoneIcon className="size-4 shrink-0 text-warning" aria-hidden />
-        <p className="min-w-0 flex-1">
-          <span className="font-medium">{entry.title}.</span>{" "}
-          <Link
-            to="/updates"
-            hash={entry.id}
-            className="font-medium whitespace-nowrap underline underline-offset-4 hover:no-underline"
-          >
-            Read more
-          </Link>
-        </p>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="-mr-2 shrink-0"
-          aria-label="Dismiss announcement"
-          onClick={dismiss}
+    <div className="border-b bg-muted">
+      <PageContainer>
+        {/* A region, not Alert's default role="alert": it shouldn't interrupt screen readers on every page. */}
+        <Alert
+          role="region"
+          aria-label="Announcement"
+          data-testid="announcement-banner"
+          className="rounded-none border-0 bg-transparent px-0 py-2.5 *:[svg]:text-primary"
         >
-          <XIcon />
-        </Button>
-      </div>
+          <Megaphone />
+          <AlertTitle className="font-normal">
+            <span className="font-medium">{entry.title}.</span>{" "}
+            <Link to="/updates" hash={entry.id} className="whitespace-nowrap">
+              Read more
+            </Link>
+          </AlertTitle>
+          <AlertAction className="top-1/2 right-0 -translate-y-1/2">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Dismiss announcement"
+              data-testid="announcement-dismiss"
+              onClick={dismiss}
+            >
+              <X />
+            </Button>
+          </AlertAction>
+        </Alert>
+      </PageContainer>
     </div>
   )
 }

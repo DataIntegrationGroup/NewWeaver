@@ -1,60 +1,48 @@
-import { Link, useNavigate, useSearch } from "@tanstack/react-router"
-import { RssIcon } from "lucide-react"
-import { cn } from "cn"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 
-import { DatasetFilters } from "@/components/site/datasets/DatasetFilters"
-import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { CheckboxFacet } from "@/components/checkbox-facet"
 import { PageDescription, PageHeader, PageTitle } from "@/components/ui/page"
-import { useDocumentTitle } from "@/hooks/useDocumentTitle"
 import { TAGS, type TagId } from "@/content/announcements"
-import { SitePage } from "../SitePage"
+import { useDocumentTitle } from "@/hooks/useDocumentTitle"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 import {
-  AnnouncementBody,
-  TagBadge,
-  formatDate,
-  sortedAnnouncements,
-  tagDotClass,
-} from "./announcementUtils"
-
-/** `tags` is a comma-joined list of label ids, like the Datasets page's `sources`. */
-export interface UpdatesSearch {
-  tags?: string
-}
-
-function parseTags(raw: unknown): TagId[] {
-  if (typeof raw !== "string") return []
-  return raw.split(",").filter((t): t is TagId => Object.hasOwn(TAGS, t))
-}
-
-export function validateUpdatesSearch(raw: Record<string, unknown>): UpdatesSearch {
-  const tags = parseTags(raw.tags)
-  return { tags: tags.length ? tags.join(",") : undefined }
-}
+  filterByTags,
+  formatAnnouncementDate,
+  isTagId,
+  parseTags,
+  sortAnnouncements,
+} from "@/lib/announcements"
+import { SitePage } from "../SitePage"
+import { AnnouncementBody } from "./AnnouncementBody"
+import { TagBadge, TagDot } from "./TagBadge"
 
 const TAG_IDS = Object.keys(TAGS) as TagId[]
 
 /**
- * What's new: human-written announcements and changelog entries from
- * src/content/announcements.ts, filterable by label. The filter lives in the
- * URL (?tags=data,fix) so a filtered view can be shared.
- *
- * MOCKUP (W10-506).
+ * What's new: announcements and changelog entries from
+ * src/content/announcements.ts, newest first, filterable by label. The
+ * selection lives in the URL (?tags=data,fix) so a filtered view can be shared.
  */
 export function UpdatesPage() {
   useDocumentTitle("Weaver — What's new")
   const search = useSearch({ from: "/updates" })
   const navigate = useNavigate({ from: "/updates" })
   const isWide = useMediaQuery("(min-width: 64rem)")
-  const selected = parseTags(search.tags)
-  const all = sortedAnnouncements()
-  const entries = selected.length ? all.filter((a) => selected.includes(a.tag)) : all
-  const counts = new Map(TAG_IDS.map((t) => [t, all.filter((a) => a.tag === t).length]))
-  const tagList = TAG_IDS.filter((t) => counts.get(t))
 
-  const setTags = (next: string[]) =>
+  const selected = parseTags(search.tags)
+  const all = sortAnnouncements()
+  const entries = filterByTags(all, selected)
+  const counts = new Map<string, number>(
+    TAG_IDS.map((t) => [t, all.filter((a) => a.tag === t).length])
+  )
+  const options = TAG_IDS.filter((t) => counts.get(t))
+
+  const setTags = (next: TagId[]) =>
     navigate({ search: next.length ? { tags: next.join(",") } : {}, replace: true })
-  const toggleTag = (t: string) =>
-    setTags(selected.includes(t as TagId) ? selected.filter((x) => x !== t) : [...selected, t])
+  const toggleTag = (value: string) => {
+    if (!isTagId(value)) return
+    setTags(selected.includes(value) ? selected.filter((t) => t !== value) : [...selected, value])
+  }
 
   return (
     <SitePage
@@ -67,28 +55,30 @@ export function UpdatesPage() {
         </PageHeader>
       }
     >
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10" data-testid="updates-page">
-        {/* Same facet as the Datasets page's Source filter. */}
+      <div
+        className="grid grid-cols-1 gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10"
+        data-testid="updates-page"
+      >
         <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
-          <DatasetFilters
-            collapsible={!isWide}
+          <CheckboxFacet
             legend="Label"
-            testIdPrefix="updates-tag"
-            sourceList={tagList}
+            options={options}
             selected={selected}
             counts={counts}
             onToggle={toggleTag}
             onClear={() => setTags([])}
-            renderOption={(t) => (
-              <>
-                <span aria-hidden className={cn("size-2 rounded-full", tagDotClass(t as TagId))} />
-                {TAGS[t as TagId].label}
-              </>
-            )}
+            testIdPrefix="updates-tag"
+            accordionTestId="updates-tag-accordion"
+            collapsible={!isWide}
+            renderOption={(t) =>
+              isTagId(t) && (
+                <>
+                  <TagDot tag={t} />
+                  {TAGS[t].label}
+                </>
+              )
+            }
           />
-          <p className="mt-6 hidden items-center gap-1.5 text-sm text-muted-foreground lg:flex">
-            <RssIcon className="size-3.5" /> RSS feed (coming later)
-          </p>
         </aside>
 
         <ol className="min-w-0 max-w-3xl" aria-label="Updates">
@@ -96,10 +86,11 @@ export function UpdatesPage() {
             <li
               key={a.id}
               id={a.id}
+              data-testid="update-entry"
               className="grid scroll-mt-6 gap-x-8 gap-y-2 border-b py-8 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr]"
             >
               <time dateTime={a.date} className="pt-0.5 text-sm font-medium text-muted-foreground">
-                {formatDate(a.date)}
+                {formatAnnouncementDate(a.date)}
               </time>
               <article className="space-y-3">
                 <TagBadge tag={a.tag} />
@@ -112,14 +103,6 @@ export function UpdatesPage() {
               </article>
             </li>
           ))}
-          {entries.length === 0 && (
-            <li className="py-8 text-muted-foreground">
-              No updates with these labels yet.{" "}
-              <Link to="/updates" className="link">
-                Show all updates
-              </Link>
-            </li>
-          )}
         </ol>
       </div>
     </SitePage>

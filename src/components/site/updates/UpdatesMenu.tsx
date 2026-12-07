@@ -18,38 +18,40 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
-import { TagBadge, formatDate, sortedAnnouncements } from "./announcementUtils"
+import { formatAnnouncementDate, sortAnnouncements, summary } from "@/lib/announcements"
+import { TagBadge } from "./TagBadge"
 
-const LAST_SEEN_KEY = "weaver:updates-last-seen"
+const LAST_SEEN_KEY = "weaver-updates-last-seen"
+const RECENT_COUNT = 3
+
+function readLastSeen() {
+  try {
+    return localStorage.getItem(LAST_SEEN_KEY) ?? ""
+  } catch {
+    return ""
+  }
+}
 
 /**
- * Megaphone button beside the theme toggle: a popover with the three newest
- * updates and a link to the full page. A dot marks updates newer than the
- * last time the visitor opened it.
- *
- * MOCKUP (W10-506).
+ * Megaphone button beside the theme toggle. Its popover lists the newest
+ * updates and links to /updates; a dot marks updates newer than the last time
+ * the visitor opened it.
  */
 export function UpdatesMenu() {
-  const recent = sortedAnnouncements().slice(0, 3)
-  const newest = recent[0]?.date
-  const [lastSeen, setLastSeen] = React.useState(() => {
-    try {
-      return localStorage.getItem(LAST_SEEN_KEY) ?? ""
-    } catch {
-      return ""
-    }
-  })
+  const recent = sortAnnouncements().slice(0, RECENT_COUNT)
+  const newest = recent[0]?.date ?? ""
   const [open, setOpen] = React.useState(false)
-  const unread = !!newest && newest > lastSeen
+  const [lastSeen, setLastSeen] = React.useState(readLastSeen)
+  const unread = newest > lastSeen
 
   const onOpenChange = (next: boolean) => {
     setOpen(next)
-    if (next && newest) {
+    if (next && unread) {
       setLastSeen(newest)
       try {
         localStorage.setItem(LAST_SEEN_KEY, newest)
       } catch {
-        // Private mode: the dot comes back on the next visit.
+        // Private mode: the dot returns next visit.
       }
     }
   }
@@ -59,26 +61,22 @@ export function UpdatesMenu() {
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
-          <Button
-            variant="outline"
-            size="icon"
-            className="relative"
-            data-testid="updates-menu"
-          />
+          <Button variant="outline" size="icon" className="relative" data-testid="updates-menu" />
         }
       >
         <Megaphone className="h-[1.2rem] w-[1.2rem]" />
         {unread && (
           <span
             aria-hidden
+            data-testid="updates-unread"
             className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card"
           />
         )}
         <span className="sr-only">{unread ? "What's new (new updates)" : "What's new"}</span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 gap-1 p-1.5">
-        <PopoverHeader className="px-2.5 pt-1.5">
-          <PopoverTitle>What's new</PopoverTitle>
+      <PopoverContent align="end" className="w-80 gap-1 p-1.5" data-testid="updates-popover">
+        <PopoverHeader className="px-3 pt-1.5">
+          <PopoverTitle className="text-sm">What's new</PopoverTitle>
         </PopoverHeader>
         <ItemGroup>
           {recent.map((a) => (
@@ -91,18 +89,22 @@ export function UpdatesMenu() {
               <ItemContent>
                 <div className="flex items-center gap-2">
                   <TagBadge tag={a.tag} />
-                  <span className="text-xs text-muted-foreground">{formatDate(a.date)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatAnnouncementDate(a.date)}
+                  </span>
                 </div>
                 <ItemTitle>{a.title}</ItemTitle>
-                <ItemDescription className="line-clamp-2">
-                  {a.body.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").split("\n")[0]}
-                </ItemDescription>
+                <ItemDescription className="line-clamp-2">{summary(a.body)}</ItemDescription>
               </ItemContent>
             </Item>
           ))}
         </ItemGroup>
         <Separator />
-        <Item size="sm" className="hover:bg-muted" render={<Link to="/updates" onClick={close} />}>
+        <Item
+          size="sm"
+          className="hover:bg-muted"
+          render={<Link to="/updates" onClick={close} data-testid="updates-see-all" />}
+        >
           <ItemContent>
             <ItemTitle className="text-primary">
               See all updates <ArrowRight className="size-4" />
