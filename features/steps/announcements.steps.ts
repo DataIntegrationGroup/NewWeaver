@@ -9,11 +9,12 @@ import {
   plainText,
   sortAnnouncements,
   validateUpdatesSearch,
+  unseenIds,
   type Block,
 } from "@/lib/announcements"
 import type { ClientWorld } from "./support/world"
 
-type World = ClientWorld & { updates?: Announcement[]; blocks?: Block[] }
+type World = ClientWorld & { updates?: Announcement[]; blocks?: Block[]; seen?: string[] }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -134,3 +135,18 @@ Then(
     assert.equal(activeBanner(this.updates, parseLocalDate(today))?.date, date)
   }
 )
+
+Given(
+  "updates {string} and {string} dated {string}",
+  function (this: World, a: string, b: string, date: string) {
+    this.updates = [update(date, { id: a }), update(date, { id: b })]
+  }
+)
+
+Given("the visitor has seen {string}", function (this: World, id: string) {
+  this.seen = [id]
+})
+
+Then("the unseen updates are {string}", function (this: World, ids: string) {
+  assert.deepEqual(unseenIds(this.updates!, this.seen ?? []), ids.split(","))
+})

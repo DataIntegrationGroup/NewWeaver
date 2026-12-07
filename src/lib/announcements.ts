@@ -24,15 +24,21 @@ export function formatAnnouncementDate(iso: string): string {
   })
 }
 
-/** The newest entry whose banner window includes `today`, if any. */
+/** The newest entry whose banner window (its date through `banner.until`) includes `today`. */
 export function activeBanner(
   list: Announcement[] = ANNOUNCEMENTS,
   today: Date = new Date()
 ): Announcement | undefined {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   return sortAnnouncements(list).find(
-    (a) => a.banner && parseLocalDate(a.banner.until) >= start
+    (a) =>
+      a.banner && parseLocalDate(a.date) <= start && parseLocalDate(a.banner.until) >= start
   )
+}
+
+/** Ids in `recent` that are not in `seen`. */
+export function unseenIds(recent: Announcement[], seen: string[]): string[] {
+  return recent.map((a) => a.id).filter((id) => !seen.includes(id))
 }
 
 export function isTagId(value: string): value is TagId {

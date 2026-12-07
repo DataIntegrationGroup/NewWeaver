@@ -45,6 +45,17 @@ Feature: What's new content
       | 2026-12-15 | shown  |
       | 2026-12-16 | hidden |
 
+  Scenario: A banner doesn't start before its update's date
+    Given an update dated "2026-11-01" with a banner until "2027-01-31"
+    And an update dated "2027-01-12" with a banner until "2027-01-26"
+    Then on "2026-12-07" the banner is the update dated "2026-11-01"
+    And on "2027-01-12" the banner is the update dated "2027-01-12"
+
+  Scenario: Updates are marked unread by id, not by date
+    Given updates "a" and "b" dated "2026-12-07"
+    And the visitor has seen "a"
+    Then the unseen updates are "b"
+
   Scenario: The newest banner wins
     Given an update dated "2026-11-01" with a banner until "2027-01-31"
     And an update dated "2026-12-01" with a banner until "2027-01-31"
