@@ -18,7 +18,8 @@ export function PlaceSuggestions({
       id={id}
       role="listbox"
       data-testid="place-suggestions"
-      className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      // ph-no-capture: autocapture would send the clicked address text.
+      className="ph-no-capture absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
     >
       {suggestions.map((s) => (
         <li key={s.id} role="option" aria-selected={false}>

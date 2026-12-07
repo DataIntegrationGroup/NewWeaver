@@ -20,7 +20,7 @@
 - **Data**: TanStack Query (`src/lib/queryClient.ts`), client-side cache only.
 - **Map**: MapLibre GL via `react-map-gl` + `terra-draw` for draw tools.
 - **UI**: shadcn/radix (`src/components/ui`), Tailwind, echarts (time series).
-- **Analytics**: PostHog, opt-in via `VITE_POSTHOG_KEY` (off in dev/CI).
+- **Analytics**: PostHog, opt-in via `VITE_POSTHOG_KEY` (off in dev/CI). Events: `docs/analytics.md`.
 
 ## Backend? — NO Weaver-owned backend (confirmed, §C.C2 / §O.O4)
 

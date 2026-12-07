@@ -380,17 +380,17 @@ export function AppShell() {
 
   const handleAddRegion = (kind: RegionKind, id: string) => {
     addRegion(kind, id)
-    posthog.capture("region_selected", { region_kind: kind })
+    posthog.capture("region_selected", { dataset_id: dataset?.id, region_kind: kind })
   }
   const handleRemoveRegion = (kind: RegionKind, id: string) => {
     removeRegion(kind, id)
-    posthog.capture("region_removed", { region_kind: kind })
   }
 
   // Location search located (or cleared) a place: pin it in the URL; the effect below flies there.
   const handleLocate = (r: GeocodeResult | null) => {
     setPlace(r)
-    if (r) posthog.capture("location_searched", { label: r.label })
+    // Never send the place label or coordinates: searches can be home addresses.
+    if (r) posthog.capture("location_searched")
   }
 
   // Fly to the pin whenever it changes, including Back/Forward.
@@ -408,7 +408,7 @@ export function AppShell() {
   }
 
   const handleBboxChange = (v: boolean) => {
-    posthog.capture("filter_to_extent_toggled", { enabled: v })
+    posthog.capture("filter_to_extent_toggled", { dataset_id: dataset?.id, enabled: v })
     setBbox(v)
   }
 
@@ -424,9 +424,7 @@ export function AppShell() {
         aria-pressed={tableOpen}
         aria-label={tableOpen ? "Hide attribute table" : "Show attribute table"}
         onClick={() => {
-          const next = !tableOpen
-          if (next) posthog.capture("attribute_table_opened")
-          setTableOpen(next)
+          setTableOpen(!tableOpen)
         }}
       >
         <Table2 />
@@ -461,7 +459,6 @@ export function AppShell() {
         data-testid="restart-tour"
         aria-label="Open the getting started tour"
         onClick={() => {
-          posthog.capture("tour_restarted")
           try {
             localStorage.removeItem(TOUR_KEY)
           } catch {
@@ -518,10 +515,7 @@ export function AppShell() {
               size="xs"
               className="h-auto p-0"
               data-testid="clear-filters"
-              onClick={() => {
-                posthog.capture("filters_cleared", { dataset_id: dataset?.id })
-                clearFilters()
-              }}
+              onClick={() => clearFilters()}
             >
               Clear filters
             </Button>
@@ -661,9 +655,10 @@ export function AppShell() {
                 basemaps={BASEMAPS}
                 onBasemapChange={setBasemap}
                 onSelect={(sel) => {
-                  posthog.capture("feature_selected", {
+                  posthog.capture("site_opened", {
+                    dataset_id: dataset?.id,
                     layer_id: sel.layerId,
-                    feature_id: sel.featureId,
+                    site_id: sel.featureId,
                   })
                   select(sel)
                 }}
