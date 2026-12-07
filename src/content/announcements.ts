@@ -43,7 +43,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
     date: "2026-11-17",
     tag: "announcement",
     title: "Weaver 2.0 is live",
-    body: `Weaver has a new version at the same address, weaver.newmexicowaterdata.org. It brings together groundwater level and water quality data from the Bureau and partner agencies as integrated datasets. With it you can:
+    body: `Welcome to the new version of Weaver. It brings together groundwater level and water quality data from the Bureau and partner agencies as integrated datasets. With it you can:
 
 - Browse every integrated dataset on the [Datasets](/datasets) page
 - View sites and hydrographs on the [map](/map)
