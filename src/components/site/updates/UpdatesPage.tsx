@@ -20,7 +20,7 @@ export interface UpdatesSearch {
 
 export function validateUpdatesSearch(raw: Record<string, unknown>): UpdatesSearch {
   return {
-    tag: typeof raw.tag === "string" && raw.tag in TAGS ? (raw.tag as TagId) : undefined,
+    tag: typeof raw.tag === "string" && Object.hasOwn(TAGS, raw.tag) ? (raw.tag as TagId) : undefined,
   }
 }
 

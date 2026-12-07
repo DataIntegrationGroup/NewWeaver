@@ -6,11 +6,12 @@ import { ANNOUNCEMENTS, TAGS, type Announcement, type TagId } from "@/content/an
 
 const TONE_CLASS: Record<(typeof TAGS)[TagId]["tone"], string> = {
   primary: "bg-primary/10 text-primary",
-  success: "bg-success/10 text-success",
+  // Light mode darkens the text: the plain tokens fall under 4.5:1 on a 10% tint.
+  success: "bg-success/10 text-[color-mix(in_oklab,var(--success)_85%,black)] dark:text-success",
   info: "bg-info/10 text-info",
   data: "bg-chart-2/10 text-chart-2",
   muted: "bg-muted text-muted-foreground",
-  warning: "bg-warning/10 text-warning",
+  warning: "bg-warning/10 text-[color-mix(in_oklab,var(--warning)_85%,black)] dark:text-warning",
 }
 
 const DOT_CLASS: Record<(typeof TAGS)[TagId]["tone"], string> = {
