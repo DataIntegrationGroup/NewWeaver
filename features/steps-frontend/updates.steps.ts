@@ -143,3 +143,23 @@ Then("no announcement banner is shown", async function (this: BrowserWorld) {
   await this.page.getByTestId("updates-menu").waitFor()
   assert.equal(await this.page.getByTestId("announcement-banner").count(), 0)
 })
+
+Given(
+  "the user opens What's new filtered to a label with no updates",
+  async function (this: BrowserWorld) {
+    const { all, TAGS } = await content()
+    const unused = Object.keys(TAGS).find((t) => !all.some((a) => a.tag === t))
+    assert.ok(unused, "every label has an update; this scenario needs an unused one")
+    await this.goto(`/updates?tags=${unused}`)
+    await this.page.getByTestId("updates-page").waitFor()
+  }
+)
+
+Then("the page says no updates match", async function (this: BrowserWorld) {
+  await this.page.getByTestId("updates-empty").waitFor()
+  assert.equal(await this.page.getByTestId("update-entry").count(), 0)
+})
+
+When("the user chooses to show all updates", async function (this: BrowserWorld) {
+  await this.page.getByRole("button", { name: "Show all updates" }).click()
+})

@@ -88,31 +88,25 @@ export function UpdatesMenu() {
         </PopoverHeader>
         <ItemGroup>
           {recent.map((a) => (
-            <Item
-              key={a.id}
-              size="sm"
-              className="hover:bg-muted"
-              render={<Link to="/updates" hash={a.id} onClick={close} />}
-            >
-              <ItemContent>
-                <div className="flex items-center gap-2">
-                  <TagBadge tag={a.tag} />
-                  <span className="text-xs text-muted-foreground">
-                    {formatAnnouncementDate(a.date)}
-                  </span>
-                </div>
-                <ItemTitle>{a.title}</ItemTitle>
-                <ItemDescription className="line-clamp-2">{summary(a.body)}</ItemDescription>
-              </ItemContent>
-            </Item>
+            // ItemGroup is role="list"; the link can't also be the listitem.
+            <div role="listitem" key={a.id}>
+              <Item size="sm" render={<Link to="/updates" hash={a.id} onClick={close} />}>
+                <ItemContent>
+                  <div className="flex items-center gap-2">
+                    <TagBadge tag={a.tag} />
+                    <span className="text-xs text-muted-foreground">
+                      {formatAnnouncementDate(a.date)}
+                    </span>
+                  </div>
+                  <ItemTitle>{a.title}</ItemTitle>
+                  <ItemDescription className="line-clamp-2">{summary(a.body)}</ItemDescription>
+                </ItemContent>
+              </Item>
+            </div>
           ))}
         </ItemGroup>
         <Separator />
-        <Item
-          size="sm"
-          className="hover:bg-muted"
-          render={<Link to="/updates" onClick={close} data-testid="updates-see-all" />}
-        >
+        <Item size="sm" render={<Link to="/updates" onClick={close} data-testid="updates-see-all" />}>
           <ItemContent>
             <ItemTitle className="text-primary">
               See all updates <ArrowRight className="size-4" />

@@ -2,8 +2,8 @@ import * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { Megaphone, X } from "lucide-react"
 
-import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { PageContainer } from "@/components/ui/page"
 import { activeBanner } from "@/lib/announcements"
 
@@ -40,23 +40,23 @@ export function AnnouncementBanner() {
   }
 
   return (
-    <div className="border-b bg-muted">
+    <section aria-label="Announcement" className="border-b bg-muted" data-testid="announcement-banner">
       <PageContainer>
-        {/* A region, not Alert's default role="alert": it shouldn't interrupt screen readers on every page. */}
-        <Alert
-          role="region"
-          aria-label="Announcement"
-          data-testid="announcement-banner"
-          className="rounded-none border-0 bg-transparent px-0 py-2.5 *:[svg]:text-primary"
-        >
-          <Megaphone />
-          <AlertTitle className="font-normal">
-            <span className="font-medium">{entry.title}.</span>{" "}
-            <Link to="/updates" hash={entry.id} className="whitespace-nowrap">
+        <Item size="sm" className="flex-nowrap px-0">
+          <ItemMedia variant="icon" className="text-primary">
+            <Megaphone />
+          </ItemMedia>
+          <ItemContent className="min-w-0">
+            <ItemTitle>{entry.title}</ItemTitle>
+          </ItemContent>
+          <ItemActions>
+            <Link
+              to="/updates"
+              hash={entry.id}
+              className={buttonVariants({ variant: "link", size: "sm" })}
+            >
               Read more
             </Link>
-          </AlertTitle>
-          <AlertAction className="top-1/2 right-0 -translate-y-1/2">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -66,9 +66,9 @@ export function AnnouncementBanner() {
             >
               <X />
             </Button>
-          </AlertAction>
-        </Alert>
+          </ItemActions>
+        </Item>
       </PageContainer>
-    </div>
+    </section>
   )
 }

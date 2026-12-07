@@ -38,6 +38,12 @@ Feature: What's new
     Given the user opens "/updates?tags=bogus"
     Then the page lists every published update, newest first
 
+  Scenario: A label with no updates shows an empty state
+    Given the user opens What's new filtered to a label with no updates
+    Then the page says no updates match
+    When the user chooses to show all updates
+    Then the page lists every published update, newest first
+
   @banner
   Scenario: The banner links to its update and stays dismissed
     Given today is within the newest banner's window

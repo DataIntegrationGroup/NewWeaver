@@ -1,6 +1,16 @@
 import { useNavigate, useSearch } from "@tanstack/react-router"
+import { SearchX } from "lucide-react"
 
 import { CheckboxFacet } from "@/components/checkbox-facet"
+import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { PageDescription, PageHeader, PageTitle } from "@/components/ui/page"
 import { TAGS, type TagId } from "@/content/announcements"
 import { useDocumentTitle } from "@/hooks/useDocumentTitle"
@@ -35,7 +45,8 @@ export function UpdatesPage() {
   const counts = new Map<string, number>(
     TAG_IDS.map((t) => [t, all.filter((a) => a.tag === t).length])
   )
-  const options = TAG_IDS.filter((t) => counts.get(t))
+  // Labels in use, plus any selected from a shared link so they can be unchecked.
+  const options = TAG_IDS.filter((t) => counts.get(t) || selected.includes(t))
 
   const setTags = (next: TagId[]) =>
     navigate({ search: next.length ? { tags: next.join(",") } : {}, replace: true })
@@ -81,29 +92,46 @@ export function UpdatesPage() {
           />
         </aside>
 
-        <ol className="min-w-0 max-w-3xl" aria-label="Updates">
-          {entries.map((a) => (
-            <li
-              key={a.id}
-              id={a.id}
-              data-testid="update-entry"
-              className="grid scroll-mt-6 gap-x-8 gap-y-2 border-b py-8 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr]"
-            >
-              <time dateTime={a.date} className="pt-0.5 text-sm font-medium text-muted-foreground">
-                {formatAnnouncementDate(a.date)}
-              </time>
-              <article className="space-y-3">
-                <TagBadge tag={a.tag} />
-                <h2 className="text-xl">
-                  <a href={`#${a.id}`} className="hover:underline">
-                    {a.title}
-                  </a>
-                </h2>
-                <AnnouncementBody body={a.body} />
-              </article>
-            </li>
-          ))}
-        </ol>
+        {entries.length === 0 ? (
+          <Empty data-testid="updates-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SearchX />
+              </EmptyMedia>
+              <EmptyTitle>No updates with these labels</EmptyTitle>
+              <EmptyDescription>Pick another label or clear the filter.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button variant="outline" onClick={() => setTags([])}>
+                Show all updates
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <ol className="min-w-0" aria-label="Updates">
+            {entries.map((a) => (
+              <li
+                key={a.id}
+                id={a.id}
+                data-testid="update-entry"
+                className="grid scroll-mt-6 gap-x-8 gap-y-2 border-b py-8 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr]"
+              >
+                <time dateTime={a.date} className="pt-0.5 text-sm font-medium text-muted-foreground">
+                  {formatAnnouncementDate(a.date)}
+                </time>
+                <article className="space-y-3">
+                  <TagBadge tag={a.tag} />
+                  <h2 className="text-xl">
+                    <a href={`#${a.id}`} className="hover:underline">
+                      {a.title}
+                    </a>
+                  </h2>
+                  <AnnouncementBody body={a.body} />
+                </article>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </SitePage>
   )

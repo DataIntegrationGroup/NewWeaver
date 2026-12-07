@@ -17,6 +17,11 @@ Feature: What's new content
     Then it has blocks "paragraph, list, paragraph"
     And the list has 2 items
 
+  Scenario: A list needn't be set off by blank lines
+    When the body "With it you can:\n- One\n- Two\nThat's all." is parsed
+    Then it has blocks "paragraph, list, paragraph"
+    And the list has 2 items
+
   Scenario: Links in a body keep their text and target
     When the body "See the [map](/map) or [USGS](https://usgs.gov)." is parsed
     Then the first paragraph links "map" to "/map"

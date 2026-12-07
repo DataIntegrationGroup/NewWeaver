@@ -84,16 +84,33 @@ export function parseInline(text: string): Inline[] {
   return out
 }
 
+/**
+ * Blank lines separate blocks; within a block, runs of "- " lines become a
+ * list and other lines a paragraph, so a list needn't be set off by a blank line.
+ */
 export function parseBody(body: string): Block[] {
-  return body
-    .trim()
-    .split(/\n\s*\n/)
-    .map((block) => {
-      const lines = block.split("\n").map((l) => l.trim())
-      return lines.every((l) => l.startsWith("- "))
-        ? { kind: "list" as const, items: lines.map((l) => parseInline(l.slice(2))) }
-        : { kind: "paragraph" as const, content: parseInline(lines.join(" ")) }
-    })
+  const blocks: Block[] = []
+  for (const chunk of body.trim().split(/\n\s*\n/)) {
+    let para: string[] = []
+    let items: string[] = []
+    const flush = () => {
+      if (para.length) blocks.push({ kind: "paragraph", content: parseInline(para.join(" ")) })
+      if (items.length) blocks.push({ kind: "list", items: items.map(parseInline) })
+      para = []
+      items = []
+    }
+    for (const line of chunk.split("\n").map((l) => l.trim()).filter(Boolean)) {
+      if (line.startsWith("- ")) {
+        if (para.length) flush()
+        items.push(line.slice(2))
+      } else {
+        if (items.length) flush()
+        para.push(line)
+      }
+    }
+    flush()
+  }
+  return blocks
 }
 
 /** Body as plain text (links unwrapped), for previews. */
