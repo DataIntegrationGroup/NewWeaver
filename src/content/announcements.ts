@@ -39,6 +39,27 @@ export interface Announcement {
 
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    id: "source-data-2026",
+    date: "2026-12-08",
+    tag: "data",
+    title: "2026 data from some sources is on its way",
+    body: `Most 2026 groundwater level and water chemistry measurements from the Bureau and several partner agencies aren't in Weaver yet. Now that Weaver 2.0 has launched, getting them in is our main focus this winter. We expect the updated data to arrive in early 2027.
+
+We've been rebuilding the pipelines that bring each source's data into Weaver, alongside the Bureau of Geology. Once they're finished, new records will arrive as each source publishes them, instead of in large batches like this one. Until then, recent records from these sources will take longer to appear:
+
+- NM Bureau of Geology and Mineral Resources
+- City of Albuquerque
+- Bernalillo County
+- Pecos Valley Artesian Conservancy District
+- Elephant Butte Irrigation District
+- NM Office of the State Engineer, Roswell
+- Estancia Basin Water Planning Committee
+
+Data from USGS, the Water Quality Portal, the NMED Drinking Water Bureau, the Bureau of Reclamation and the ISC Seven Rivers program is unaffected.
+
+Everything already in Weaver is still available on the [map](/map), on the [Datasets](/datasets) page and through the [Weaver API](/help#api). We'll post here as each source is brought up to date. Questions? Email [data-services-nmbg@nmt.edu](mailto:data-services-nmbg@nmt.edu).`,
+  },
+  {
     id: "weaver-2-is-live",
     date: "2026-11-17",
     tag: "announcement",
