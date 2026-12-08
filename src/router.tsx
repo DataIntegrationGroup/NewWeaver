@@ -9,9 +9,11 @@ import { AppShell } from "@/components/app/AppShell"
 import { Home } from "@/components/site/Home"
 import { About } from "@/components/site/About"
 import { Help } from "@/components/site/Help"
+import { UpdatesPage } from "@/components/site/updates/UpdatesPage"
 import { DatasetsPage } from "@/components/site/datasets/DatasetsPage"
 import { DEFAULT_DATASET_ID } from "@/catalog/mapDatasets"
 import { encodeSelection, validateSearch } from "@/lib/urlState"
+import { validateUpdatesSearch } from "@/lib/announcements"
 
 /**
  * Datasets search params: free-text query, the selected (shareable) dataset id,
@@ -67,6 +69,14 @@ const helpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/help",
   component: Help,
+})
+
+/** What's new: announcements and changelog entries (src/content/announcements.ts). */
+const updatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/updates",
+  component: UpdatesPage,
+  validateSearch: validateUpdatesSearch,
 })
 
 const datasetsRoute = createRoute({
@@ -155,6 +165,7 @@ const routeTree = rootRoute.addChildren([
   mapRoute,
   aboutRoute,
   helpRoute,
+  updatesRoute,
   datasetsRoute,
   catalogRoute,
   ...legacyHomeRoutes,

@@ -51,3 +51,31 @@ pnpm dev               # http://localhost:5173
 The browser specs need Chromium installed once:
 `pnpm exec playwright install chromium`. See
 [`features/README.md`](features/README.md) for how the specs are organized.
+
+## Publishing an update
+
+The What's new page (`/updates`), the megaphone menu in the header and the
+announcement banner all read
+[`src/content/announcements.ts`](src/content/announcements.ts). Entries are
+written by hand; they are not generated from `CHANGELOG.md`.
+
+To publish one, add an entry to `ANNOUNCEMENTS` and open a PR:
+
+```ts
+{
+  id: "ose-pod-refresh-2027-01",     // unique; the entry's /updates#anchor
+  date: "2027-01-12",                // YYYY-MM-DD
+  tag: "data",                       // a key of TAGS
+  title: "OSE points of diversion refreshed",
+  body: `First paragraph. Links like [the map](/map) work.
+
+- Bulleted
+- list`,
+  banner: { until: "2027-01-26" },   // optional: site-wide banner through this date
+}
+```
+
+`pnpm test:bdd` checks the content (unique ids, valid dates, known labels).
+Only one banner shows at a time, the newest whose window includes today, and
+visitors can dismiss it. To add a label, add it to `TAGS` with a theme color
+token as its `tone`.
