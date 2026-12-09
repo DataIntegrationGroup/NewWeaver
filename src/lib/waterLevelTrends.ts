@@ -1,5 +1,6 @@
 /** Water-level trend windows and categories from DIE's nm_waterlevel_trends* collections. */
 import type { Bin } from "@/lib/facets"
+import type { HexbinSpec } from "@/lib/hexbin"
 
 export interface TrendWindow {
   /** Short key, used in dataset ids. */
@@ -23,9 +24,18 @@ export const TREND_WINDOWS: TrendWindow[] = [
 export const TREND_BINS: Bin[] = [
   { label: "Water level falling", value: "increasing", color: "#dc2626" },
   { label: "Water level rising", value: "decreasing", color: "#2563eb" },
-  { label: "No significant change", value: "stable", color: "#a8a29e", muted: true },
-  { label: "Not enough data", value: "not enough data", color: "#e5e7eb", muted: true, faint: true },
+  { label: "No significant change", value: "stable", color: "#a8a29e", muted: true, offByDefault: true },
+  { label: "Not enough data", value: "not enough data", color: "#e5e7eb", muted: true, faint: true, offByDefault: true },
 ]
+
+/** Hexes lean red where more wells fall than rise, blue the other way; stable wells dilute both. */
+export const TREND_HEXBIN: HexbinSpec = {
+  field: "trend_category",
+  up: { value: "increasing", label: "Water level falling", color: "#dc2626" },
+  down: { value: "decreasing", label: "Water level rising", color: "#2563eb" },
+  neutral: { value: "stable", label: "No significant change", color: "#f5f5f4" },
+  title: "Net share of wells falling or rising",
+}
 
 export const TREND_TITLE =
   "Water level trend, significant at p < 0.05 (Mann-Kendall test on monthly median depth to water)"

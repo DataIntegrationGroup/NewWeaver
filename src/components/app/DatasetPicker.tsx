@@ -1,6 +1,7 @@
 import { useId } from "react"
 
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Switch } from "@/components/ui/switch"
 import {
   Select,
   SelectContent,
@@ -31,6 +32,8 @@ export function DatasetPicker({
   dataset,
   onChange,
   onVersionChange,
+  hexes = false,
+  onHexesChange,
 }: {
   datasets: Dataset[]
   /** Undefined while /collections loads. */
@@ -38,6 +41,9 @@ export function DatasetPicker({
   onChange: (id: string) => void
   /** Another version of the selected product, whose facets match. */
   onVersionChange: (id: string) => void
+  /** The hexagon summary is on, for a dataset with a hexbin. */
+  hexes?: boolean
+  onHexesChange?: (on: boolean) => void
 }) {
   const id = useId()
   const entries = datasets.filter((d) => productEntry(datasets, d) === d)
@@ -107,6 +113,39 @@ export function DatasetPicker({
             ))}
           </ToggleGroup>
         </Field>
+      )}
+      {dataset?.hexbin && onHexesChange && (
+        <div className="space-y-2" data-testid="hex-summary">
+          <Field orientation="horizontal">
+            <Switch
+              id={`${id}-hexes`}
+              data-testid="hex-toggle"
+              checked={hexes}
+              onCheckedChange={onHexesChange}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={`${id}-hexes`}>Hexagon summary</FieldLabel>
+              <FieldDescription>
+                Nearby wells grouped, colored by whether more are falling or rising.
+              </FieldDescription>
+            </FieldContent>
+          </Field>
+          {hexes && (
+            <div className="text-xs" data-testid="hex-legend">
+              <p className="mb-1 font-medium text-foreground">{dataset.hexbin.title}</p>
+              <div
+                className="h-2 rounded-sm ring-1 ring-black/10"
+                style={{
+                  background: `linear-gradient(to right, ${dataset.hexbin.down.color}, ${dataset.hexbin.neutral.color}, ${dataset.hexbin.up.color})`,
+                }}
+              />
+              <div className="mt-0.5 flex justify-between text-[11px] text-muted-foreground">
+                <span>More rising</span>
+                <span>More falling</span>
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

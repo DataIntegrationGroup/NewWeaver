@@ -10,8 +10,9 @@
 import type { Collection } from "@/clients/ogcFeatures"
 import { DIE_FEATURES_BASE_URL } from "@/config"
 import { binExpr, facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
-import { TREND_BINS, TREND_TITLE, TREND_WINDOWS } from "@/lib/waterLevelTrends"
-import { pointStyle, type FeaturesLayer, type HeatmapSpec, type LayerStyle } from "./layers"
+import type { HexbinSpec } from "@/lib/hexbin"
+import { TREND_BINS, TREND_HEXBIN, TREND_TITLE, TREND_WINDOWS } from "@/lib/waterLevelTrends"
+import { pointStyle, type FeaturesLayer, type LayerStyle } from "./layers"
 
 export type DatasetKind = "well" | "analyte" | "ions"
 
@@ -44,8 +45,8 @@ export interface Dataset {
   /** Per-site lookups for the detail panel; `summary` fills in a site's water-level stats. */
   detail?: { timeseries?: string; summary?: string }
   facets: FacetSpec[]
-  /** Shade each non-muted bin of the color-by as a heatmap beneath the points. */
-  heatmap?: boolean
+  /** Offer a hexagon summary of the points beneath them. */
+  hexbin?: HexbinSpec
 }
 
 export const GROUP_ORDER: DatasetGroup[] = [
@@ -218,7 +219,7 @@ export const OVERRIDES: Dataset[] = [
       version: { product: "Water level trends", label: w.short, control: "Period" },
       collectionId: w.collectionId,
       detail: { summary: "nm_waterlevels_summary" },
-      heatmap: true,
+      hexbin: TREND_HEXBIN,
       facets: [
         {
           id: "trend",
@@ -366,8 +367,8 @@ export function defaultColorFacet(facets: Facet[]): Facet | undefined {
 const FAINT_RADIUS = 3
 const FAINT_STROKE = "#9ca3af"
 
-/** Circle paint for `color`'s points; with a heatmap they stay faint until it fades out by zoom 10. */
-function pointPaint(color: Facet | undefined, heatmap: boolean): Record<string, unknown> {
+/** Circle paint for `color`'s points; over hexes they stay faint until the hexes fade out by zoom 10. */
+function pointPaint(color: Facet | undefined, hexes: boolean): Record<string, unknown> {
   const base: Record<string, unknown> = {
     ...pointStyle.paint,
     "circle-color": color ? facetStyle(color).color : "#2563eb",
@@ -375,10 +376,10 @@ function pointPaint(color: Facet | undefined, heatmap: boolean): Record<string, 
   const hasFaint = color?.bins.some((b) => b.faint)
   const byFaint = (faint: unknown, other: unknown) =>
     hasFaint && color ? binExpr(color, (b) => (b.faint ? faint : other), other) : other
-  const opacity = heatmap
+  const opacity = hexes
     ? ["interpolate", ["linear"], ["zoom"], 6, byFaint(0.15, 0.3), 10, byFaint(0.5, 1)]
     : byFaint(0.5, 1)
-  if (!heatmap && !hasFaint) return base
+  if (!hexes && !hasFaint) return base
   return {
     ...base,
     "circle-radius": byFaint(FAINT_RADIUS, base["circle-radius"]),
@@ -389,26 +390,16 @@ function pointPaint(color: Facet | undefined, heatmap: boolean): Record<string, 
   }
 }
 
-/** A heatmap per non-muted bin of `color`, so each category reads as its own hot spots. */
-function heatmapsFor(dataset: Dataset, color: Facet): HeatmapSpec[] {
-  return color.bins.flatMap((b, i) =>
-    b.muted
-      ? []
-      : [{ id: `${dataset.id}-heat-${i}`, filter: binExpr(color, (_, j) => j === i, false), color: b.color }]
-  )
-}
-
 /**
  * A dataset as a map layer, colored by `color`. Never clustered (clusters
  * hide the colors); muted bins and "No value" sort beneath the rest so
  * thousands of grey sites don't cover the ones worth seeing.
  */
-export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
+export function datasetLayer(dataset: Dataset, color?: Facet, hexes = false): FeaturesLayer {
   const style = color ? facetStyle(color) : undefined
-  const heatmaps = dataset.heatmap && color ? heatmapsFor(dataset, color) : undefined
   const points: LayerStyle = {
     type: "circle",
-    paint: pointPaint(color, !!heatmaps),
+    paint: pointPaint(color, hexes && !!dataset.hexbin),
     layout: style ? { "circle-sort-key": style.sortKey } : undefined,
   }
   return {
@@ -421,7 +412,7 @@ export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
     keyByFeatureId: true,
     wellMetadata: dataset.kind === "well",
     legend: color?.bins.map((b) => ({ label: b.label, color: b.color })),
-    heatmaps,
+    hexbin: dataset.hexbin,
     style: points,
   }
 }
