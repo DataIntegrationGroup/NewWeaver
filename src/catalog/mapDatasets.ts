@@ -9,9 +9,9 @@
  */
 import type { Collection } from "@/clients/ogcFeatures"
 import { DIE_FEATURES_BASE_URL } from "@/config"
-import { facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
+import { binExpr, facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
 import { TREND_BINS, TREND_TITLE, TREND_WINDOWS } from "@/lib/waterLevelTrends"
-import { pointStyle, type FeaturesLayer } from "./layers"
+import { pointStyle, type FeaturesLayer, type HeatmapSpec, type LayerStyle } from "./layers"
 
 export type DatasetKind = "well" | "analyte" | "ions"
 
@@ -44,6 +44,8 @@ export interface Dataset {
   /** Per-site lookups for the detail panel; `summary` fills in a site's water-level stats. */
   detail?: { timeseries?: string; summary?: string }
   facets: FacetSpec[]
+  /** Shade each non-muted bin of the color-by as a heatmap beneath the points. */
+  heatmap?: boolean
 }
 
 export const GROUP_ORDER: DatasetGroup[] = [
@@ -216,6 +218,7 @@ export const OVERRIDES: Dataset[] = [
       version: { product: "Water level trends", label: w.short, control: "Period" },
       collectionId: w.collectionId,
       detail: { summary: "nm_waterlevels_summary" },
+      heatmap: true,
       facets: [
         {
           id: "trend",
@@ -359,6 +362,42 @@ export function defaultColorFacet(facets: Facet[]): Facet | undefined {
   return facets.find((f) => f.colorable !== false && f.bins.length > 0)
 }
 
+// Faint bins: a smaller point with a light outline, at half the opacity of the rest.
+const FAINT_RADIUS = 3
+const FAINT_STROKE = "#9ca3af"
+
+/** Circle paint for `color`'s points; with a heatmap they stay faint until it fades out by zoom 10. */
+function pointPaint(color: Facet | undefined, heatmap: boolean): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    ...pointStyle.paint,
+    "circle-color": color ? facetStyle(color).color : "#2563eb",
+  }
+  const hasFaint = color?.bins.some((b) => b.faint)
+  const byFaint = (faint: unknown, other: unknown) =>
+    hasFaint && color ? binExpr(color, (b) => (b.faint ? faint : other), other) : other
+  const opacity = heatmap
+    ? ["interpolate", ["linear"], ["zoom"], 6, byFaint(0.15, 0.3), 10, byFaint(0.5, 1)]
+    : byFaint(0.5, 1)
+  if (!heatmap && !hasFaint) return base
+  return {
+    ...base,
+    "circle-radius": byFaint(FAINT_RADIUS, base["circle-radius"]),
+    "circle-stroke-width": byFaint(0.5, base["circle-stroke-width"]),
+    "circle-stroke-color": byFaint(FAINT_STROKE, base["circle-stroke-color"]),
+    "circle-opacity": opacity,
+    "circle-stroke-opacity": opacity,
+  }
+}
+
+/** A heatmap per non-muted bin of `color`, so each category reads as its own hot spots. */
+function heatmapsFor(dataset: Dataset, color: Facet): HeatmapSpec[] {
+  return color.bins.flatMap((b, i) =>
+    b.muted
+      ? []
+      : [{ id: `${dataset.id}-heat-${i}`, filter: binExpr(color, (_, j) => j === i, false), color: b.color }]
+  )
+}
+
 /**
  * A dataset as a map layer, colored by `color`. Never clustered (clusters
  * hide the colors); muted bins and "No value" sort beneath the rest so
@@ -366,6 +405,12 @@ export function defaultColorFacet(facets: Facet[]): Facet | undefined {
  */
 export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
   const style = color ? facetStyle(color) : undefined
+  const heatmaps = dataset.heatmap && color ? heatmapsFor(dataset, color) : undefined
+  const points: LayerStyle = {
+    type: "circle",
+    paint: pointPaint(color, !!heatmaps),
+    layout: style ? { "circle-sort-key": style.sortKey } : undefined,
+  }
   return {
     id: dataset.id,
     title: dataset.label,
@@ -376,10 +421,7 @@ export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
     keyByFeatureId: true,
     wellMetadata: dataset.kind === "well",
     legend: color?.bins.map((b) => ({ label: b.label, color: b.color })),
-    style: {
-      type: "circle",
-      paint: { ...pointStyle.paint, "circle-color": style?.color ?? "#2563eb" },
-      layout: style ? { "circle-sort-key": style.sortKey } : undefined,
-    },
+    heatmaps,
+    style: points,
   }
 }

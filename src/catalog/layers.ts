@@ -28,6 +28,13 @@ export interface LayerStyle {
   layout?: Record<string, unknown>
 }
 
+/** One heatmap layer: the points matching `filter`, shaded in `color`. */
+export interface HeatmapSpec {
+  id: string
+  filter: unknown
+  color: string
+}
+
 /**
  * What a layer measures, independent of which network produces it. Powers the
  * "browse by what's measured" facet so a researcher can enable, say, all water
@@ -127,6 +134,8 @@ interface BaseLayer {
   /** Swatch/label pairs for the map legend, when points are categorically
    *  color-mapped (e.g. trend direction). Omit for a single-color layer. */
   legend?: { label: string; color: string }[]
+  /** Density heatmaps drawn beneath the points, one per category, that fade out as the map zooms in. */
+  heatmaps?: HeatmapSpec[]
   /** When true, the inspector renders the standard DIE water-level well block
    *  for this feature — its hydrograph (depth to water over time, from
    *  nm_waterlevels_timeseries) plus the folded-in summary / trend / change

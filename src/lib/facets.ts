@@ -23,6 +23,8 @@ export interface Bin {
   max?: number | string
   /** A "not much to see here" bin: drawn beneath the others. */
   muted?: boolean
+  /** Drawn smaller and fainter than the other points. */
+  faint?: boolean
   /** URL key, for bins whose position isn't stable between loads. */
   key?: string
 }

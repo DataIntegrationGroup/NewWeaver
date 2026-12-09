@@ -24,7 +24,7 @@ export const TREND_BINS: Bin[] = [
   { label: "Water level falling", value: "increasing", color: "#dc2626" },
   { label: "Water level rising", value: "decreasing", color: "#2563eb" },
   { label: "No significant change", value: "stable", color: "#a8a29e", muted: true },
-  { label: "Not enough data", value: "not enough data", color: "#e5e7eb", muted: true },
+  { label: "Not enough data", value: "not enough data", color: "#e5e7eb", muted: true, faint: true },
 ]
 
 export const TREND_TITLE =
