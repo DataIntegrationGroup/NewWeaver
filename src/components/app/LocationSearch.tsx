@@ -87,7 +87,8 @@ export function LocationSearch({ sources, place, onLocate, onExport }: LocationS
 
       {!places.searching && place && coverage && (
         <div
-          className="mt-3 rounded-md border bg-muted/40 p-3"
+          // ph-no-capture: the panel shows the searched address.
+          className="ph-no-capture mt-3 rounded-md border bg-muted/40 p-3"
           data-testid="coverage-panel"
         >
           <p className="flex items-start gap-1.5 text-sm font-medium">

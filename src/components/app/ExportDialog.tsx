@@ -69,7 +69,11 @@ export function ExportDialog({
     const content =
       format === "csv" ? sitesCsv(selection.features) : JSON.stringify(sitesGeoJSON(selection.features))
     downloadFile(`${stem}.${spec.ext}`, content, spec.mime)
-    posthog.capture("export_completed", { export_kind: `sites_${format}`, feature_count: count })
+    posthog.capture("export_completed", {
+      export_kind: `sites_${format}`,
+      dataset_id: layer.id,
+      row_count: count,
+    })
     onOpenChange(false)
   }
 

@@ -74,7 +74,7 @@ export function DatasetDownloadDialog({
     setError(null)
     setPhase("running")
     setProgress({ done: 0, total })
-    const event = { export_kind: `dataset_${format}`, collection_id: dataset.id, row_count: total }
+    const event = { export_kind: `dataset_${format}`, dataset_id: dataset.id, row_count: total }
     posthog.capture("export_started", event)
 
     try {

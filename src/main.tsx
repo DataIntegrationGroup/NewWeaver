@@ -39,6 +39,9 @@ if (POSTHOG_KEY) {
     ui_host: POSTHOG_HOST || "https://us.posthog.com",
     capture_pageview: "history_change",
     capture_exceptions: true,
+    // Mask the searched place (label + pin) in every captured URL; it can be a home address.
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ["place", "pin"],
     defaults: "2025-05-24",
   })
 }
