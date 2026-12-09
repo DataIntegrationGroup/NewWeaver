@@ -507,6 +507,10 @@ export function AppShell() {
             posthog.capture("dataset_selected", { dataset_id: id })
             setDataset(id)
           }}
+          onVersionChange={(id) => {
+            posthog.capture("dataset_selected", { dataset_id: id })
+            setDataset(id, true)
+          }}
         />
       )}
       <FieldSet className="gap-3" data-testid="filters-section">

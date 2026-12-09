@@ -5,6 +5,7 @@ import { Check, Copy, Crosshair, X } from "lucide-react"
 
 import { sourceLabel, type Dataset } from "@/catalog/mapDatasets"
 import { useDatasetData } from "@/hooks/useDatasetData"
+import { useSiteRow } from "@/hooks/useSiteRow"
 import { useSiteSamples } from "@/hooks/useSiteSamples"
 import { NO_VALUE, binIndex, type Facet } from "@/lib/facets"
 import { formatDate, formatNumber as fmt } from "@/lib/format"
@@ -70,7 +71,9 @@ interface SiteDetailProps {
 export function SiteDetail({ dataset, featureId, onClose, onZoomTo }: SiteDetailProps) {
   const { data, facets, isLoading } = useDatasetData(dataset)
   const feature = data.features.find((f) => String(f.id) === featureId)
-  const p = (feature?.properties ?? {}) as Props
+  // Datasets without water-level stats (trends) borrow the site's summary row; it wins on overlap.
+  const { data: summary } = useSiteRow(dataset.detail?.summary, featureId)
+  const p = { ...feature?.properties, ...summary } as Props
   const name = typeof p.name === "string" && p.name ? p.name : featureId
   const pos = feature ? firstPosition(feature) : undefined
   const { width, startResize } = usePanelWidth()
