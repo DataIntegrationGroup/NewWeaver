@@ -1,16 +1,19 @@
 /** The right-hand panel for a selected site: headline numbers, then tabs. */
 import { useMemo, useState, type ReactNode } from "react"
 import type { Feature } from "geojson"
-import { Check, Copy, Crosshair, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, Crosshair, Minus, X } from "lucide-react"
 
 import { sourceLabel, type Dataset } from "@/catalog/mapDatasets"
 import { useDatasetData } from "@/hooks/useDatasetData"
-import { useSiteRow } from "@/hooks/useSiteRow"
+import { useDieCollections } from "@/hooks/useDieCollections"
 import { useSiteSamples } from "@/hooks/useSiteSamples"
+import { useSiteRow } from "@/hooks/useSiteRow"
+import { useSiteTrends, type SiteTrend } from "@/hooks/useSiteTrends"
 import { NO_VALUE, binIndex, type Facet } from "@/lib/facets"
 import { formatDate, formatNumber as fmt } from "@/lib/format"
 import { firstPosition } from "@/lib/geo"
 import { cn } from "@/lib/utils"
+import { TREND_WINDOWS, trendBin } from "@/lib/waterLevelTrends"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -330,6 +333,7 @@ function WellBody({ id, name, p }: { id: string; name: string; p: Props }) {
           { value: fmt(p.well_depth, "ft"), label: "well depth" },
         ]}
       />
+      <WellTrends id={id} />
       <Tabs defaultValue="chart">
         <TabsList className="w-full">
           <TabsTrigger value="chart">Chart</TabsTrigger>
@@ -348,7 +352,6 @@ function WellBody({ id, name, p }: { id: string; name: string; p: Props }) {
               ["Deepest", fmt(p.max, "ft")],
               ["First reading", fmtDate(p.earliest_date)],
               ["Latest reading", fmtDate(p.latest_date)],
-              // No change in depth to water until the trends layers are reworked.
             ]}
           />
         </TabsContent>
@@ -357,6 +360,121 @@ function WellBody({ id, name, p }: { id: string; name: string; p: Props }) {
         </TabsContent>
       </Tabs>
     </>
+  )
+}
+
+/** Trends in each window DIE serves, shortest first: the most current view of the well. */
+function WellTrends({ id }: { id: string }) {
+  const { data: collections } = useDieCollections()
+  const windows = useMemo(
+    () => TREND_WINDOWS.filter((w) => collections?.some((c) => c.id === w.collectionId)).reverse(),
+    [collections]
+  )
+  const { data: rows = [], isLoading } = useSiteTrends(id, windows)
+  if (windows.length === 0) return null
+
+  return (
+    <section data-testid="site-trends" className="space-y-2">
+      <SectionTitle>Water level trend</SectionTitle>
+      {isLoading ? (
+        <Skeleton className="h-32 w-full" />
+      ) : rows.every((t) => !t.row) ? (
+        <p className="text-sm text-muted-foreground">
+          {rows.some((t) => t.failed)
+            ? "Trends couldn’t be loaded for this well."
+            : "No trend results for this well."}
+        </p>
+      ) : (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Period</TableHead>
+                <TableHead>Trend</TableHead>
+                <TableHead className="text-right">Rate</TableHead>
+                <TableHead className="text-right">p-value</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((t) => (
+                <TrendRow key={t.window.id} trend={t} />
+              ))}
+            </TableBody>
+          </Table>
+          <p className="text-xs text-muted-foreground">
+            Mann-Kendall test on monthly median depth to water; a trend is reported only when
+            p &lt; 0.05. Rate is the Theil-Sen slope of the change in water level.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+const isSignificant = (c: unknown) => c === "increasing" || c === "decreasing"
+
+/** `p < 0.001` or `p = 0.03`. */
+function fmtP(v: unknown): string | undefined {
+  const p = num(v)
+  if (p === undefined) return undefined
+  return p < 0.001 ? "< 0.001" : p.toFixed(p < 0.01 ? 3 : 2)
+}
+
+/** Years the window covers: its fixed bounds, or the well's own record for the full window. */
+function trendYears(t: SiteTrend): string | undefined {
+  const r = t.row ?? {}
+  return r.window_start
+    ? yearRange(r.window_start, r.window_end)
+    : yearRange(r.first_observation_datetime, r.last_observation_datetime)
+}
+
+/** The water level's direction: down when falling, up when rising, a dash when unchanged. */
+function TrendMarker({ category, color }: { category: unknown; color?: string }) {
+  if (category === "increasing") return <ArrowDown className="size-5" strokeWidth={3} style={{ color }} />
+  if (category === "decreasing") return <ArrowUp className="size-5" strokeWidth={3} style={{ color }} />
+  if (category === "stable") return <Minus className="size-5 text-muted-foreground" strokeWidth={3} />
+  return <span className="size-2 rounded-full bg-muted-foreground/40" />
+}
+
+function TrendRow({ trend }: { trend: SiteTrend }) {
+  const r = trend.row ?? {}
+  const bin = trendBin(r.trend_category)
+  const sig = isSignificant(r.trend_category)
+  const slope = num(r.slope_per_year)
+  // "6 monthly values span only 0.5 years; need …" → the first clause.
+  const reason = typeof r.insufficient_reason === "string" ? r.insufficient_reason.split(";")[0] : undefined
+  const years = trendYears(trend)
+
+  return (
+    <TableRow
+      data-testid={`site-trend-${trend.window.id}`}
+      // A significant trend gets a light wash of its map color so it stands out.
+      style={sig && bin ? { background: `color-mix(in srgb, ${bin.color} 9%, transparent)` } : undefined}
+    >
+      <TableCell>
+        <div>{trend.window.label}</div>
+        {years && <div className="text-xs text-muted-foreground">{years}</div>}
+      </TableCell>
+      <TableCell className="whitespace-normal">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
+            <TrendMarker category={r.trend_category} color={bin?.color} />
+          </span>
+          <span className={cn(!sig && "text-muted-foreground")}>
+            {bin?.label ?? (trend.failed ? "Couldn’t load" : "No result")}
+          </span>
+        </span>
+        {reason && r.trend_category === "not enough data" && (
+          <div className="pl-6.5 text-xs text-muted-foreground">{reason}</div>
+        )}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        {sig && slope !== undefined ? `${fmt(Math.abs(slope))} ft/yr` : "—"}
+      </TableCell>
+      <TableCell className="text-right tabular-nums text-muted-foreground">
+        {fmtP(r.mk_p_value) ?? "—"}
+      </TableCell>
+    </TableRow>
   )
 }
 
