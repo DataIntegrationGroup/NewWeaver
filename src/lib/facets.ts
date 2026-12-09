@@ -23,6 +23,10 @@ export interface Bin {
   max?: number | string
   /** A "not much to see here" bin: drawn beneath the others. */
   muted?: boolean
+  /** Drawn smaller and fainter than the other points. */
+  faint?: boolean
+  /** Unticked until the user ticks it (or the URL does). */
+  offByDefault?: boolean
   /** URL key, for bins whose position isn't stable between loads. */
   key?: string
 }
@@ -273,6 +277,17 @@ export function binKey(facet: Facet, i: number): string {
 }
 
 /** URL bin keys per facet → bin indexes, dropping keys that no longer exist. */
+/** A facet's ticked bins when the URL sets none: every bin but the `offByDefault` ones, else undefined (all). */
+export function defaultSelection(facet: Facet): number[] | undefined {
+  if (!facet.bins.some((b) => b.offByDefault)) return undefined
+  return facet.bins.flatMap((b, i) => (b.offByDefault ? [] : [i]))
+}
+
+/** Every bin of a facet, "No value" included. */
+export function allBins(facet: Facet): number[] {
+  return [...facet.bins.map((_, i) => i), NO_VALUE]
+}
+
 export function selectionsFromKeys(
   facets: Facet[],
   keys: Record<string, string[]> | undefined
@@ -280,7 +295,11 @@ export function selectionsFromKeys(
   const out: FacetSelections = {}
   for (const facet of facets) {
     const sel = keys?.[facet.id]
-    if (!sel?.length) continue
+    if (!sel?.length) {
+      const def = defaultSelection(facet)
+      if (def) out[facet.id] = def
+      continue
+    }
     const idx = facet.bins.map((_, i) => i).filter((i) => sel.includes(binKey(facet, i)))
     if (sel.includes("none")) idx.push(NO_VALUE)
     if (idx.length) out[facet.id] = idx

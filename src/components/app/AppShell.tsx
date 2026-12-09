@@ -16,8 +16,11 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { filterFeatures } from "@/lib/filterFeatures"
 import {
   NO_VALUE,
+  allBins,
   binKey,
+  defaultSelection,
   facetCounts,
+  matchesFacets,
   selectionsFromKeys,
   type Facet,
 } from "@/lib/facets"
@@ -205,12 +208,16 @@ export function AppShell() {
   )
   const setFacetBins = (facet: Facet, bins: number[]) => {
     posthog.capture("facet_changed", { dataset_id: dataset?.id, facet_id: facet.id })
-    setFacet(facet.id, bins.map((i) => binKey(facet, i)))
+    // "All" is an empty list, which would fall back to the default; spell it out where they differ.
+    const keys = bins.length === 0 && defaultSelection(facet) ? allBins(facet) : bins
+    setFacet(facet.id, keys.map((i) => binKey(facet, i)))
   }
   const isDesktop = useMediaQuery("(min-width: 64rem)")
+  // Hexagon summary beneath a trend dataset's wells; kept across period changes.
+  const [hexes, setHexes] = useState(true)
   const layer = useMemo(
-    () => (dataset ? datasetLayer(dataset, colorFacet) : undefined),
-    [dataset, colorFacet]
+    () => (dataset ? datasetLayer(dataset, colorFacet, hexes) : undefined),
+    [dataset, colorFacet, hexes]
   )
 
   // Regions of interest (county/PWS/basin), resolved from the URL — 0 or more.
@@ -245,12 +252,22 @@ export function AppShell() {
   // The one filtering pass: per-bin counts (each facet without its own
   // selection) and the sites passing everything, which the map, table, place
   // search and export all share.
-  const { counts, filtered } = useMemo(() => {
+  const { counts, filtered, hexData } = useMemo(() => {
     const base = filterFeatures(data, baseFilters).features
     const { counts, matching } = facetCounts(base, facets, selections)
     const filtered: FeatureCollection = { type: "FeatureCollection", features: matching }
-    return { counts, filtered }
-  }, [data, baseFilters, facets, selections])
+    // Hexes count every trend class, stable wells included, whatever the trend facet ticks.
+    const hexField = dataset?.hexbin?.field
+    const hexData: FeatureCollection | undefined = hexField
+      ? {
+          type: "FeatureCollection",
+          features: base.filter((f) =>
+            matchesFacets(f, facets.filter((x) => x.field !== hexField), selections)
+          ),
+        }
+      : undefined
+    return { counts, filtered, hexData }
+  }, [data, baseFilters, facets, selections, dataset?.hexbin?.field])
   const total = filtered.features.length
   const coverageSources = useMemo(
     () => (dataset ? [{ id: dataset.id, title: dataset.label, features: data.features }] : []),
@@ -261,9 +278,11 @@ export function AppShell() {
   const filterChips: FilterChip[] = [
     ...facets.flatMap((f) => {
       const sel = selections[f.id]
-      if (!sel) return []
+      // No chip for the facet's default ticks, nor for every bin ticked.
+      if (!sel || !search.f?.[f.id]?.length) return []
+      const all = allBins(f)
+      if (all.every((i) => sel.includes(i))) return []
       // Name whichever side is shorter: the bins kept, or the ones hidden.
-      const all = [...f.bins.map((_, i) => i), NO_VALUE]
       const name = (i: number) => (i === NO_VALUE ? "No value" : f.bins[i].label)
       const kept = sel.filter((i) => i !== NO_VALUE).map(name)
       const hidden = all.filter((i) => !sel.includes(i)).map(name)
@@ -507,6 +526,12 @@ export function AppShell() {
             posthog.capture("dataset_selected", { dataset_id: id })
             setDataset(id)
           }}
+          onVersionChange={(id) => {
+            posthog.capture("dataset_selected", { dataset_id: id })
+            setDataset(id, true)
+          }}
+          hexes={hexes}
+          onHexesChange={setHexes}
         />
       )}
       <FieldSet className="gap-3" data-testid="filters-section">
@@ -676,6 +701,8 @@ export function AppShell() {
                 region={regionPolys.length ? { polygons: regionPolys } : undefined}
                 showLegend={!isDesktop}
                 overlay={<FilterChips chips={filterChips} />}
+                hexes={hexes}
+                hexData={hexData}
               />
             ) : (
               <Skeleton data-testid="map-skeleton" className="h-full w-full rounded-none" />

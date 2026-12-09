@@ -43,14 +43,13 @@ export function useViewState() {
     regions,
     /** The searched place, pinned on the map. */
     place,
-    /** Show a dataset and clear the selection. */
-    setDataset(id: string) {
+    /** Show a dataset and clear the selection; `keepFilters` for a version with the same facets. */
+    setDataset(id: string, keepFilters = false) {
       // Facets differ per dataset, so color-by and bin selections reset.
       patch({
         ds: id,
         sel: undefined,
-        color: undefined,
-        f: undefined,
+        ...(keepFilters ? {} : { color: undefined, f: undefined }),
       })
     },
     setColorBy(facetId: string | undefined) {
