@@ -9,12 +9,18 @@
  */
 import type { Collection } from "@/clients/ogcFeatures"
 import { DIE_FEATURES_BASE_URL } from "@/config"
-import { facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
-import { pointStyle, type FeaturesLayer } from "./layers"
+import { binExpr, facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
+import type { HexbinSpec } from "@/lib/hexbin"
+import { TREND_BINS, TREND_HEXBIN, TREND_TITLE, TREND_WINDOWS } from "@/lib/waterLevelTrends"
+import { pointStyle, type FeaturesLayer, type LayerStyle } from "./layers"
 
 export type DatasetKind = "well" | "analyte" | "ions"
 
-export type DatasetGroup = "Water levels" | "Major ions" | "Minor and trace constituents"
+export type DatasetGroup =
+  | "Water levels"
+  | "Water level analysis"
+  | "Major ions"
+  | "Minor and trace constituents"
 
 /** A second collection merged onto the dataset's sites by `feature_id`. */
 export interface DatasetJoin {
@@ -34,13 +40,18 @@ export interface Dataset {
   /** DIE collection with one row per site. */
   collectionId: string
   joins?: DatasetJoin[]
-  /** Per-site lookups for the detail panel. */
-  detail?: { timeseries?: string; trends?: string }
+  /** One of a product's versions: the picker lists `product` once and a toggle picks `label`. */
+  version?: { product: string; label: string; control: string }
+  /** Per-site lookups for the detail panel; `summary` fills in a site's water-level stats. */
+  detail?: { timeseries?: string; summary?: string }
   facets: FacetSpec[]
+  /** Offer a hexagon summary of the points beneath them. */
+  hexbin?: HexbinSpec
 }
 
 export const GROUP_ORDER: DatasetGroup[] = [
   "Water levels",
+  "Water level analysis",
   "Major ions",
   "Minor and trace constituents",
 ]
@@ -164,7 +175,7 @@ export const OVERRIDES: Dataset[] = [
     kind: "well",
     blurb: "Wells with depth-to-water readings. Click one to see its readings over time.",
     collectionId: "nm_waterlevels_summary",
-    detail: { timeseries: "nm_waterlevels_timeseries", trends: "nm_waterlevel_trends" },
+    detail: { timeseries: "nm_waterlevels_timeseries" },
     facets: [
       lastMeasuredFacet,
       sourceFacet,
@@ -197,6 +208,33 @@ export const OVERRIDES: Dataset[] = [
       readingsFacet("readings"),
     ],
   },
+  // One dataset per trend window, read straight from its collection and colored by its trend.
+  ...TREND_WINDOWS.map(
+    (w): Dataset => ({
+      id: `water-level-trends-${w.id}`,
+      label: `Water level trends, ${w.label.toLowerCase()}`,
+      group: "Water level analysis",
+      kind: "well",
+      blurb: "Wells where the water level rose or fell significantly over the chosen period.",
+      version: { product: "Water level trends", label: w.short, control: "Period" },
+      collectionId: w.collectionId,
+      detail: { summary: "nm_waterlevels_summary" },
+      hexbin: TREND_HEXBIN,
+      facets: [
+        {
+          id: "trend",
+          label: "Trend",
+          title: TREND_TITLE,
+          field: "trend_category",
+          firstOnTop: true,
+          bins: TREND_BINS,
+        },
+        // Trend rows date observations by month, which is enough for these bins.
+        { ...lastMeasuredFacet, field: "last_observation_datetime", colorable: false },
+        { ...sourceFacet, colorable: false },
+      ],
+    })
+  ),
   {
     id: "major-chemistry",
     label: "Major Chemistry",
@@ -303,17 +341,14 @@ export function datasetsFromCollections(collections: Collection[]): Dataset[] {
 const DATASET_BY_COLLECTION = new Map<string, string>([
   ["nm_waterlevel_status", "water-levels"],
   ["nm_monitoring_recency", "water-levels"],
-  ...OVERRIDES.flatMap((d) =>
-    [
-      d.collectionId,
-      ...(d.joins ?? []).map((j) => j.collectionId),
-      d.detail?.timeseries,
-      d.detail?.trends,
-    ]
-      .filter((c): c is string => !!c)
-      .map((c) => [c, d.id] as [string, string])
-  ),
 ])
+for (const d of OVERRIDES) {
+  const collections = [d.collectionId, ...(d.joins ?? []).map((j) => j.collectionId)]
+  for (const c of [...collections, d.detail?.timeseries]) {
+    // First dataset to list a shared collection wins (Water Levels for the summary).
+    if (c && !DATASET_BY_COLLECTION.has(c)) DATASET_BY_COLLECTION.set(c, d.id)
+  }
+}
 
 export function datasetForCollection(collectionId: string): string | undefined {
   return (
@@ -328,13 +363,45 @@ export function defaultColorFacet(facets: Facet[]): Facet | undefined {
   return facets.find((f) => f.colorable !== false && f.bins.length > 0)
 }
 
+// Faint bins: a smaller point with a light outline, at half the opacity of the rest.
+const FAINT_RADIUS = 3
+const FAINT_STROKE = "#9ca3af"
+
+/** Circle paint for `color`'s points; over hexes they stay faint until the hexes fade out by zoom 10. */
+function pointPaint(color: Facet | undefined, hexes: boolean): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    ...pointStyle.paint,
+    "circle-color": color ? facetStyle(color).color : "#2563eb",
+  }
+  const hasFaint = color?.bins.some((b) => b.faint)
+  const byFaint = (faint: unknown, other: unknown) =>
+    hasFaint && color ? binExpr(color, (b) => (b.faint ? faint : other), other) : other
+  const opacity = hexes
+    ? ["interpolate", ["linear"], ["zoom"], 6, byFaint(0.15, 0.3), 10, byFaint(0.5, 1)]
+    : byFaint(0.5, 1)
+  if (!hexes && !hasFaint) return base
+  return {
+    ...base,
+    "circle-radius": byFaint(FAINT_RADIUS, base["circle-radius"]),
+    "circle-stroke-width": byFaint(0.5, base["circle-stroke-width"]),
+    "circle-stroke-color": byFaint(FAINT_STROKE, base["circle-stroke-color"]),
+    "circle-opacity": opacity,
+    "circle-stroke-opacity": opacity,
+  }
+}
+
 /**
  * A dataset as a map layer, colored by `color`. Never clustered (clusters
  * hide the colors); muted bins and "No value" sort beneath the rest so
  * thousands of grey sites don't cover the ones worth seeing.
  */
-export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
+export function datasetLayer(dataset: Dataset, color?: Facet, hexes = false): FeaturesLayer {
   const style = color ? facetStyle(color) : undefined
+  const points: LayerStyle = {
+    type: "circle",
+    paint: pointPaint(color, hexes && !!dataset.hexbin),
+    layout: style ? { "circle-sort-key": style.sortKey } : undefined,
+  }
   return {
     id: dataset.id,
     title: dataset.label,
@@ -345,10 +412,7 @@ export function datasetLayer(dataset: Dataset, color?: Facet): FeaturesLayer {
     keyByFeatureId: true,
     wellMetadata: dataset.kind === "well",
     legend: color?.bins.map((b) => ({ label: b.label, color: b.color })),
-    style: {
-      type: "circle",
-      paint: { ...pointStyle.paint, "circle-color": style?.color ?? "#2563eb" },
-      layout: style ? { "circle-sort-key": style.sortKey } : undefined,
-    },
+    hexbin: dataset.hexbin,
+    style: points,
   }
 }

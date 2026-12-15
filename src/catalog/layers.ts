@@ -7,6 +7,7 @@
  * measurements, water-levels summary, latest_tds. The exact DIE collection
  * ids and STA filters are locked in Phase 0 — values below are placeholders.
  */
+import type { HexbinSpec } from "@/lib/hexbin"
 import type { ItemsQuery } from "@/clients/ogcFeatures"
 import type { StaQuery } from "@/clients/sensorThings"
 import type { ArcGisQuery } from "@/clients/arcGisRest"
@@ -127,6 +128,8 @@ interface BaseLayer {
   /** Swatch/label pairs for the map legend, when points are categorically
    *  color-mapped (e.g. trend direction). Omit for a single-color layer. */
   legend?: { label: string; color: string }[]
+  /** Hexagon summary of the points, drawn beneath them when switched on. */
+  hexbin?: HexbinSpec
   /** When true, the inspector renders the standard DIE water-level well block
    *  for this feature — its hydrograph (depth to water over time, from
    *  nm_waterlevels_timeseries) plus the folded-in summary / trend / change

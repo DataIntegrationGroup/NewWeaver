@@ -74,7 +74,8 @@ function growBbox(coords: unknown, bbox: [number, number, number, number]) {
   for (const c of coords as unknown[]) growBbox(c, bbox)
 }
 import type { Selection } from "@/lib/urlState"
-import { DatasetSource, renderLayerId } from "./MapLayers"
+import { DatasetSource, hexLayerId, renderLayerId } from "./MapLayers"
+import type { HexProps } from "@/lib/hexbin"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AttributeValue } from "@/components/app/AttributeValue"
 import { MapLegend } from "./MapLegend"
@@ -107,6 +108,10 @@ interface MapViewProps {
   showLegend?: boolean
   /** Rendered along the top of the map (e.g. active filter chips). */
   overlay?: React.ReactNode
+  /** Draw the layer's hexagon summary beneath the points. */
+  hexes?: boolean
+  /** The sites the hexes count, when they differ from `data`. */
+  hexData?: FeatureCollection
 }
 
 /**
@@ -133,6 +138,8 @@ export function MapView({
   region,
   showLegend = true,
   overlay,
+  hexes = false,
+  hexData,
 }: MapViewProps) {
   const internalMapRef = useRef<MapRef | null>(null)
   const mapRef = externalMapRef ?? internalMapRef
@@ -181,7 +188,13 @@ export function MapView({
     () => new globalThis.Map(data.features.map((f) => [String(f.properties?.id ?? f.id), f])),
     [data]
   )
-  const interactiveLayerIds = useMemo(() => [renderLayerId(layer)], [layer])
+  const showHex = hexes && !!layer.hexbin
+  // The hex grid is rebuilt per integer zoom, after each move settles.
+  const [zoom, setZoom] = useState(Math.floor(initialView.zoom))
+  const interactiveLayerIds = useMemo(
+    () => (showHex ? [renderLayerId(layer), hexLayerId(layer)] : [renderLayerId(layer)]),
+    [layer, showHex]
+  )
   const [drawMap, setDrawMap] = useState<MaplibreMap | null>(null)
   // While a draw tool is armed, suppress feature hover popups so the pointer is
   // free to draw without popups fighting the crosshair.
@@ -228,6 +241,24 @@ export function MapView({
       setHoverInfo((prev) => (prev ? null : prev))
       return
     }
+    if (layer.hexbin && hit.layer.id === hexLayerId(layer)) {
+      const p = hit.properties as HexProps
+      const share = (k: number) => `${k} (${Math.round((k / p.n) * 100)}%)`
+      setHoverInfo({
+        longitude: e.lngLat.lng,
+        latitude: e.lngLat.lat,
+        name: `${p.n} ${p.n === 1 ? "well" : "wells"} with a trend result`,
+        title: layer.title,
+        color: p.color,
+        properties: {
+          [layer.hexbin.up.label]: share(p.up),
+          [layer.hexbin.down.label]: share(p.down),
+          [layer.hexbin.neutral.label]: share(p.neutral),
+        },
+        format: (_, v) => String(v),
+      })
+      return
+    }
     const hitProperties = (hit.properties ?? {}) as Record<string, unknown>
     const featureId = String(hitProperties.id ?? hit.id ?? "")
     const properties = (featuresById.get(featureId)?.properties ?? hitProperties) as Record<
@@ -253,6 +284,11 @@ export function MapView({
       onClearSelection()
       return
     }
+    // A hex has no detail of its own: zoom in toward its wells.
+    if (hit.layer.id === hexLayerId(layer)) {
+      mapRef.current?.flyTo({ center: e.lngLat, zoom: mapRef.current.getZoom() + 2 })
+      return
+    }
     onSelect({ layerId: layer.id, featureId: String(hit.properties?.id ?? hit.id ?? "") })
   }
 
@@ -276,6 +312,8 @@ export function MapView({
   // moveEnd lands the flag is already true.
   const handleMoveEnd = () => {
     didAutoFit.current = true
+    const z = mapRef.current?.getZoom()
+    if (z !== undefined) setZoom(Math.floor(z))
     emitMove()
   }
 
@@ -371,6 +409,9 @@ export function MapView({
           fc={data}
           shapes={drawnShapes}
           selectedFeatureId={selection?.layerId === layer.id ? selection.featureId : undefined}
+          hexes={showHex}
+          hexFc={hexData}
+          zoom={zoom}
         />
 
         {hoverInfo && (
