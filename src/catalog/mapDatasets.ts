@@ -10,11 +10,16 @@
 import type { Collection } from "@/clients/ogcFeatures"
 import { DIE_FEATURES_BASE_URL } from "@/config"
 import { facetStyle, type Facet, type FacetSpec } from "@/lib/facets"
+import { TREND_BINS, TREND_TITLE, TREND_WINDOWS } from "@/lib/waterLevelTrends"
 import { pointStyle, type FeaturesLayer } from "./layers"
 
 export type DatasetKind = "well" | "analyte" | "ions"
 
-export type DatasetGroup = "Water levels" | "Major ions" | "Minor and trace constituents"
+export type DatasetGroup =
+  | "Water levels"
+  | "Water level analysis"
+  | "Major ions"
+  | "Minor and trace constituents"
 
 /** A second collection merged onto the dataset's sites by `feature_id`. */
 export interface DatasetJoin {
@@ -34,13 +39,16 @@ export interface Dataset {
   /** DIE collection with one row per site. */
   collectionId: string
   joins?: DatasetJoin[]
-  /** Per-site lookups for the detail panel. */
-  detail?: { timeseries?: string; trends?: string }
+  /** One of a product's versions: the picker lists `product` once and a toggle picks `label`. */
+  version?: { product: string; label: string; control: string }
+  /** Per-site lookups for the detail panel; `summary` fills in a site's water-level stats. */
+  detail?: { timeseries?: string; summary?: string }
   facets: FacetSpec[]
 }
 
 export const GROUP_ORDER: DatasetGroup[] = [
   "Water levels",
+  "Water level analysis",
   "Major ions",
   "Minor and trace constituents",
 ]
@@ -164,7 +172,7 @@ export const OVERRIDES: Dataset[] = [
     kind: "well",
     blurb: "Wells with depth-to-water readings. Click one to see its readings over time.",
     collectionId: "nm_waterlevels_summary",
-    detail: { timeseries: "nm_waterlevels_timeseries", trends: "nm_waterlevel_trends" },
+    detail: { timeseries: "nm_waterlevels_timeseries" },
     facets: [
       lastMeasuredFacet,
       sourceFacet,
@@ -197,6 +205,32 @@ export const OVERRIDES: Dataset[] = [
       readingsFacet("readings"),
     ],
   },
+  // One dataset per trend window, read straight from its collection and colored by its trend.
+  ...TREND_WINDOWS.map(
+    (w): Dataset => ({
+      id: `water-level-trends-${w.id}`,
+      label: `Water level trends, ${w.label.toLowerCase()}`,
+      group: "Water level analysis",
+      kind: "well",
+      blurb: "Wells where the water level rose or fell significantly over the chosen period.",
+      version: { product: "Water level trends", label: w.short, control: "Period" },
+      collectionId: w.collectionId,
+      detail: { summary: "nm_waterlevels_summary" },
+      facets: [
+        {
+          id: "trend",
+          label: "Trend",
+          title: TREND_TITLE,
+          field: "trend_category",
+          firstOnTop: true,
+          bins: TREND_BINS,
+        },
+        // Trend rows date observations by month, which is enough for these bins.
+        { ...lastMeasuredFacet, field: "last_observation_datetime", colorable: false },
+        { ...sourceFacet, colorable: false },
+      ],
+    })
+  ),
   {
     id: "major-chemistry",
     label: "Major Chemistry",
@@ -303,17 +337,14 @@ export function datasetsFromCollections(collections: Collection[]): Dataset[] {
 const DATASET_BY_COLLECTION = new Map<string, string>([
   ["nm_waterlevel_status", "water-levels"],
   ["nm_monitoring_recency", "water-levels"],
-  ...OVERRIDES.flatMap((d) =>
-    [
-      d.collectionId,
-      ...(d.joins ?? []).map((j) => j.collectionId),
-      d.detail?.timeseries,
-      d.detail?.trends,
-    ]
-      .filter((c): c is string => !!c)
-      .map((c) => [c, d.id] as [string, string])
-  ),
 ])
+for (const d of OVERRIDES) {
+  const collections = [d.collectionId, ...(d.joins ?? []).map((j) => j.collectionId)]
+  for (const c of [...collections, d.detail?.timeseries]) {
+    // First dataset to list a shared collection wins (Water Levels for the summary).
+    if (c && !DATASET_BY_COLLECTION.has(c)) DATASET_BY_COLLECTION.set(c, d.id)
+  }
+}
 
 export function datasetForCollection(collectionId: string): string | undefined {
   return (
