@@ -39,6 +39,17 @@ export interface Announcement {
 
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    id: "bureau-data-ocotillo",
+    date: "2026-12-18",
+    tag: "data",
+    title: "New NMBGMR groundwater data is arriving in Weaver",
+    body: `Groundwater level and water chemistry data from the NM Bureau of Geology and Mineral Resources now come straight from Ocotillo, the Bureau's new system for managing its data. Our pipeline pulls from Ocotillo on a regular schedule, so new Bureau measurements show up in Weaver after the Bureau records them. Records from 2025 and 2026 are already on the [map](/map) and in the [Weaver API](/help#api).
+
+The Bureau went through a data migration effort to improve data quality and delivery. As always, if you notice any data issues in Weaver, please let us know.
+
+This is the first of the updates promised in our [December 8 post](/updates#source-data-2026). We'll keep posting here as sources are updated.`,
+  },
+  {
     id: "source-data-2026",
     date: "2026-12-08",
     tag: "data",
