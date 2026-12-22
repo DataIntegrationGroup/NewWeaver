@@ -4,7 +4,7 @@ import type { Feature, FeatureCollection } from "geojson"
 import { expression } from "@maplibre/maplibre-gl-style-spec"
 
 import { OVERRIDES, datasetForCollection, datasetsFromCollections } from "@/catalog/mapDatasets"
-import { normalizeDieProps, joinByFeatureId } from "@/lib/dieProps"
+import { normalizeDieProps, joinByFeatureId, resolveSiteId } from "@/lib/dieProps"
 import {
   NO_VALUE,
   binIndex,
@@ -283,4 +283,14 @@ Then("{float} formats as {string}", function (v: number, text: string) {
 
 Then("{int} with unit {string} formats as {string}", function (v: number, unit: string, text: string) {
   assert.equal(formatNumber(v, unit), text)
+})
+
+// ── Links ───────────────────────────────────────────────────────────────
+
+Given("these linkable sites:", function (this: ClientWorld, table: DataTable) {
+  this.sites = table.hashes().map(({ id, ...p }) => ({ ...site(p), id }))
+})
+
+Then("a link to {string} opens site {string}", function (this: ClientWorld, link: string, id: string) {
+  assert.equal(resolveSiteId(this.sites, link), id)
 })

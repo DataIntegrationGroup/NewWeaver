@@ -136,7 +136,7 @@ const legacyGroundwaterRoute = createRoute({
   },
 })
 
-/** Legacy point IDs are bare NMBGMR PointIDs; DIE keys sites `NMBGMR:<id>`. */
+/** Legacy point IDs are bare NMBGMR PointIDs, now site names in DIE; the map resolves them (`resolveSiteId`). */
 const LEGACY_SOURCE = "NMBGMR"
 
 /** Old site page → that site selected and filtered on the map. */

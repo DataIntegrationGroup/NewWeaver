@@ -16,7 +16,8 @@
   - Legacy Weaver URLs redirect (history-replacing) in `router.tsx`: the old
     dashboards/tools (`LEGACY_HOME_PATHS`) → `/`, `/groundwater` → `/map`, `/docs` → `/help`, and
     `/location/:pointId` → `/map` with `NMBGMR:<pointId>` selected and `q`
-    filtered to it. Spec: `features/url-state/legacy-redirects-frontend.feature`.
+    filtered to it; the map resolves the PointID to the site's current id
+    (`resolveSiteId`, `src/lib/dieProps.ts`). Spec: `features/url-state/legacy-redirects-frontend.feature`.
 - **Data**: TanStack Query (`src/lib/queryClient.ts`), client-side cache only.
 - **Map**: MapLibre GL via `react-map-gl` + `terra-draw` for draw tools.
 - **UI**: shadcn/radix (`src/components/ui`), Tailwind, echarts (time series).

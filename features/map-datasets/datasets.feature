@@ -49,3 +49,20 @@ Feature: Map datasets come from the DIE API
       | nm_nitrate_summary       | nitrate         |
       | nm_nitrate_timeseries    | nitrate         |
       | nm_well_density_by_basin | none            |
+
+  Scenario Outline: A link finds its site by ID, or by name when the ID is an old one
+    Given these linkable sites:
+      | id               | source    | name   |
+      | NMBGMR:6035      | NMBGMR    | MG-039 |
+      | NMBGMR:7001      | NMBGMR    | Twin   |
+      | NMBGMR:7002      | NMBGMR    | Twin   |
+      | USGS-NWIS:8001   | USGS-NWIS | AB-001 |
+    Then a link to "<link>" opens site "<site>"
+
+    Examples:
+      | link          | site          |
+      | NMBGMR:6035   | NMBGMR:6035   |
+      | NMBGMR:MG-039 | NMBGMR:6035   |
+      | NMBGMR:MG-03  | NMBGMR:MG-03  |
+      | NMBGMR:Twin   | NMBGMR:Twin   |
+      | NMBGMR:AB-001 | NMBGMR:AB-001 |
