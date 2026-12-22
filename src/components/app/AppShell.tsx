@@ -14,6 +14,7 @@ import { DEFAULT_DATASET_ID, datasetLayer, defaultColorFacet } from "@/catalog/m
 import { useDatasetData, useMapDatasets } from "@/hooks/useDatasetData"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { filterFeatures } from "@/lib/filterFeatures"
+import { resolveSiteId } from "@/lib/dieProps"
 import {
   NO_VALUE,
   binKey,
@@ -125,7 +126,7 @@ export function AppShell() {
   const posthog = usePostHog()
   const {
     search,
-    selection,
+    selection: urlSelection,
     regions,
     place,
     setPlace,
@@ -189,6 +190,13 @@ export function AppShell() {
     datasets.find((d) => d.id === DEFAULT_DATASET_ID) ??
     datasets[0]
   const { data, facets, isLoading, error } = useDatasetData(dataset)
+  // Old links name a Bureau well by PointID; point them at the site's current id.
+  const linkedId = urlSelection?.featureId
+  const siteId = useMemo(() => linkedId && resolveSiteId(data.features, linkedId), [data, linkedId])
+  const selection =
+    urlSelection && siteId && urlSelection.layerId === dataset?.id
+      ? { ...urlSelection, featureId: siteId }
+      : urlSelection
   // Wait for the sites before picking a color: data-built facets (Source)
   // have no bins until then, and the default would jump once they land.
   const colorFacet = isLoading
@@ -340,11 +348,11 @@ export function AppShell() {
   // closing the mobile sidebar).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && selection && !sidebarOpen) clearSelection()
+      if (e.key === "Escape" && urlSelection && !sidebarOpen) clearSelection()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [selection, sidebarOpen, clearSelection])
+  }, [urlSelection, sidebarOpen, clearSelection])
 
   /** Center the map on a feature and zoom in if currently zoomed out. */
   const flyTo = (lng: number, lat: number) => {

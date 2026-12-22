@@ -11,6 +11,11 @@ Feature: Share a well's hydrograph link (W10-484)
     Then the site panel is titled "Yale Well"
     And the site panel shows a chart
 
+  Scenario: A link that uses the well's name instead of its ID opens the well
+    When the user opens site "NMBGMR:Yale Well" in the "water-levels" dataset
+    Then the site panel is titled "Yale Well"
+    And the site panel shows a chart
+
   Scenario: Sharing a selected well copies a link that reopens it
     When the user opens site "NMBGMR:WL-0001" in the "water-levels" dataset
     And the user shares the current view

@@ -1,4 +1,4 @@
-import type { FeatureCollection } from "geojson"
+import type { Feature, FeatureCollection } from "geojson"
 
 /**
  * DIE pygeoapi returns typed JSON (numbers, booleans, null), but a few
@@ -64,4 +64,11 @@ export function joinByFeatureId(
       return { ...f, properties }
     }),
   }
+}
+
+/** The id of the site a link names: an exact id, else the only site whose `source:name` matches, else unchanged. */
+export function resolveSiteId(sites: Feature[], featureId: string): string {
+  if (sites.some((f) => String(f.id) === featureId)) return featureId
+  const named = sites.filter((f) => `${f.properties?.source}:${f.properties?.name}` === featureId)
+  return named.length === 1 ? String(named[0].id) : featureId
 }
